@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  app:
+    build: .
+    container_name: budgetflow_app
+    ports:
+      - "8080:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: budgetflow
+      DB_USER: budgetflow_user
+      DB_PASS: budgetflow_pass
+    volumes:
+      - ./public/uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - budgetflow_net
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    container_name: budgetflow_db
+    environment:
+      MYSQL_ROOT_PASSWORD: root_secret
+      MYSQL_DATABASE: budgetflow
+      MYSQL_USER: budgetflow_user
+      MYSQL_PASSWORD: budgetflow_pass
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./sql/seed_fixed.sql:/docker-entrypoint-initdb.d/02_seed.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_secret"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - budgetflow_net
+    restart: unless-stopped
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: budgetflow_phpmyadmin
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_USER: root
+      PMA_PASSWORD: root_secret
+    depends_on:
+      - db
+    networks:
+      - budgetflow_net
+    restart: unless-stopped
+
+volumes:
+  db_data:
+
+networks:
+  budgetflow_net:
+    driver: bridge
